@@ -16,10 +16,21 @@ const cropSchema = z.object({
   height: z.number().min(0.01).max(1)
 }).refine((crop) => crop.x + crop.width <= 1.000001 && crop.y + crop.height <= 1.000001);
 
+const overlayPlacementSchema = z.object({
+  x: z.number().finite().min(0.05).max(0.95),
+  y: z.number().finite().min(0.05).max(0.95)
+});
+
+const layoutSchema = z.object({
+  gameplay: cropSchema,
+  title: z.string().trim().min(1).max(80).regex(/^[^\r\n]+$/u).optional(),
+  titlePlacement: overlayPlacementSchema.optional()
+});
+
 export const verticalLayoutSchema = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("gameplay"), gameplay: cropSchema }),
-  z.object({ mode: z.literal("split"), gameplay: cropSchema, camera: cropSchema }),
-  z.object({ mode: z.literal("facecam"), gameplay: cropSchema, camera: cropSchema })
+  layoutSchema.extend({ mode: z.literal("gameplay") }),
+  layoutSchema.extend({ mode: z.literal("split"), camera: cropSchema }),
+  layoutSchema.extend({ mode: z.literal("facecam"), camera: cropSchema })
 ]);
 
 export type VerticalLayout = z.infer<typeof verticalLayoutSchema>;
@@ -34,18 +45,13 @@ const clipRangeSchema = z.object({
 
 export type ClipRange = z.infer<typeof clipRangeSchema>;
 
-const captionPlacementSchema = z.object({
-  x: z.number().finite().min(0.05).max(0.95),
-  y: z.number().finite().min(0.05).max(0.95)
-});
-
-export type CaptionPlacement = z.infer<typeof captionPlacementSchema>;
+export type CaptionPlacement = z.infer<typeof overlayPlacementSchema>;
 
 export const reviewClipBodySchema = z.object({
   reviewStatus: z.enum(["approved", "rejected"]),
   verticalLayout: verticalLayoutSchema.optional(),
   clipRange: clipRangeSchema.optional(),
-  captionPlacement: captionPlacementSchema.optional(),
+  captionPlacement: overlayPlacementSchema.optional(),
   captionPreset: z.enum(CAPTION_PRESETS).optional(),
   captionFontSize: z.number().int().min(CAPTION_FONT_SIZE.min).max(CAPTION_FONT_SIZE.max).optional()
 }).refine(({ reviewStatus, clipRange, captionPlacement, captionPreset, captionFontSize }) =>
